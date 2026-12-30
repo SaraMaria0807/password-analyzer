@@ -2,8 +2,18 @@ import math
 import string
 from getpass import getpass
 
-COMMON_PASSWORDS = {"password", "123456", "12345678", "qwerty", "letmein",
-                    "admin", "welcome", "iloveyou", "abc123", "password1"}
+from pathlib import Path
+
+def load_common_passwords():
+    path = Path(__file__).parent / "common_passwords.txt"
+    try:
+        with open(path, encoding="utf-8", errors="ignore") as f:
+            return {line.strip().lower() for line in f if line.strip()}
+    except FileNotFoundError:
+        # small fallback if the file is missing
+        return {"password", "123456", "12345678", "qwerty", "letmein"}
+
+COMMON_PASSWORDS = load_common_passwords()
 
 def basic_checks(password):
     issues = []
@@ -24,8 +34,11 @@ def pattern_checks(password):
     lowered = password.lower()
     if lowered in COMMON_PASSWORDS:
         issues.append("This is a very common password.")
-    if any(common in lowered for common in COMMON_PASSWORDS):
-        issues.append("Contains a common password or word.")
+    else:
+        # catch "password123!" style tricks: strip trailing digits and symbols
+        base = lowered.rstrip(string.digits + string.punctuation)
+        if base and base in COMMON_PASSWORDS:
+            issues.append("This is a common password with extra characters added.")
     if any(password[i] == password[i+1] == password[i+2] for i in range(len(password) - 2)):
         issues.append("Avoid repeating the same character 3+ times.")
     return issues
